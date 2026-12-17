@@ -1,0 +1,32 @@
+services:
+  dashboard:
+    build: ./dashboard
+    container_name: dashboard
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    container_name: gateway
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      - "443:8443"
+    environment:
+      EDGE_TOKEN: ${EDGE_TOKEN:?isi di .env}
+      JETSON_IP: ${JETSON_IP:?isi di .env}
+      GROUP_HEADER: ${GROUP_HEADER:?isi di .env}
+    volumes:
+      - ./nginx/gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/secrets:/etc/nginx/secrets:ro
+    depends_on:
+      dashboard: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gw-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
